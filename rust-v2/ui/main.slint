@@ -1,0 +1,297 @@
+import { VerticalBox, HorizontalBox, LineEdit } from "std-widgets.slint";
+
+component Toggle inherits Rectangle {
+    in-out property <bool> checked;
+    in property <color> tint: #f48fbd;
+    in property <color> knob-color: #141318;
+    callback changed();
+    width: 35px; height: 20px; border-radius: 10px;
+    background: checked ? tint : #47404d;
+    Rectangle {
+        x: checked ? parent.width - self.width - 3px : 3px;
+        y: 3px; width: 14px; height: 14px; border-radius: 7px;
+        background: checked ? knob-color : #d1cad5;
+    }
+    TouchArea { clicked => { checked = !checked; changed(); } }
+}
+
+component PillSlider inherits Rectangle {
+    in-out property <int> value: 10;
+    in property <color> tint: #f48fbd;
+    callback changed();
+    height: 28px;
+    background: transparent;
+    Rectangle { y: 12px; x: 4px; width: parent.width - 8px; height: 4px; border-radius: 2px; background: #403747; }
+    Rectangle { y: 12px; x: 4px; width: (parent.width - 8px) * (value / 100); height: 4px; border-radius: 2px; background: tint; }
+    Rectangle { y: 2px; x: 4px + (parent.width - 18px) * (value / 100); width: 10px; height: 24px; border-radius: 5px; background: tint; }
+    TouchArea {
+        clicked => { value = round(max(0, min(100, (self.mouse-x - 4px) * 100 / (parent.width - 8px)))); changed(); }
+        moved => { if (self.pressed) { value = round(max(0, min(100, (self.mouse-x - 4px) * 100 / (parent.width - 8px)))); changed(); } }
+    }
+}
+
+component NumberInput inherits VerticalLayout {
+    in property <string> label;
+    in-out property <int> number;
+    in property <int> max-value;
+    in property <int> step-size;
+    in property <string> suffix;
+    in property <color> tint;
+    in property <color> arrow-tint: #403747;
+    callback changed();
+    spacing: 6px;
+    Text { text: root.label; font-size: 12px; color: #b6aabb; }
+    Rectangle {
+        height: 39px; background: #302b37; border-radius: 7px;
+        HorizontalLayout {
+            padding-left: 9px;
+            Text { text: root.number + root.suffix; font-size: 12px; color: #f3edf5; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; background: transparent; }
+            VerticalLayout {
+                width: 24px; spacing: 1px;
+                Rectangle {
+                    background: root.arrow-tint; border-radius: 3px;
+                    // Vector chevron avoids missing glyphs in the packaged app.
+                    Path { x: 7px; y: 6px; width: 10px; height: 7px;
+                        commands: "M 1 6 L 5 1 L 9 6";
+                        stroke: #f3edf5; stroke-width: 1.6px; stroke-line-cap: round; stroke-line-join: round;
+                    }
+                    TouchArea { clicked => { root.number = min(root.max-value, root.number + root.step-size); root.changed(); } }
+                }
+                Rectangle {
+                    background: root.arrow-tint; border-radius: 3px;
+                    Path { x: 7px; y: 6px; width: 10px; height: 7px;
+                        commands: "M 1 1 L 5 6 L 9 1";
+                        stroke: #f3edf5; stroke-width: 1.6px; stroke-line-cap: round; stroke-line-join: round;
+                    }
+                    TouchArea { clicked => { root.number = max(0, root.number - root.step-size); root.changed(); } }
+                }
+            }
+        }
+    }
+}
+
+component ColorField inherits HorizontalLayout {
+    in property <string> name;
+    in-out property <string> hex;
+    in property <color> display-color;
+    callback changed();
+    callback pick();
+    height: 47px; spacing: 12px;
+    Text { text: name; color: #f3edf5; font-size: 13px; vertical-alignment: center; }
+    Rectangle { horizontal-stretch: 1; background: transparent; }
+    Rectangle {
+        width: 28px; height: 28px; border-radius: 5px; background: display-color;
+        border-width: 1px; border-color: #75677b;
+        TouchArea { mouse-cursor: pointer; clicked => { root.pick(); } }
+    }
+    Rectangle {
+        width: 94px; height: 33px; border-radius: 6px; background: #302b37;
+        LineEdit {
+            x: 6px; width: parent.width - 12px; height: parent.height;
+            text <=> hex; font-size: 12px;
+            edited => { root.changed(); }
+        }
+    }
+}
+
+component ButtonLike inherits Rectangle {
+    in property <string> text;
+    in property <color> tint;
+    in property <color> text-color: #141318;
+    callback clicked();
+    height: 42px; border-radius: 8px; background: tint;
+    Text { text: root.text; color: root.text-color; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+
+export component App inherits Window {
+    title: "osu! Focus";
+    icon: @image-url("../assets/focus.png");
+    width: 540px;
+    height: 738px;
+
+    in-out property <bool> enabled: false;
+    in-out property <bool> sounds: true;
+    in-out property <bool> tray-on-close: true;
+    in-out property <int> target-volume: 10;
+    in-out property <int> ping-volume: 8;
+    in-out property <int> fade-down: 400;
+    in-out property <int> fade-up: 600;
+    in-out property <int> restore-delay: 3;
+    in-out property <string> accent-hex: "#f48fbd";
+    in-out property <string> background-hex: "#141318";
+    in-out property <string> panel-hex: "#211e27";
+    in-out property <string> status: "Monitoring";
+    in-out property <string> detail: "Waiting for tosu...";
+    in-out property <string> discord-volume: "—";
+    in-out property <bool> appearance: false;
+    callback settings-changed();
+    callback preview-duck();
+    callback preview-restore();
+    callback preview-ping(bool);
+    callback pick-color(int);
+    callback quit-app();
+
+    in-out property <color> accent-color: #f48fbd;
+    in-out property <color> background-color: #141318;
+    in-out property <color> panel-color: #211e27;
+    in-out property <color> accent-ink-color: #141318;
+    in-out property <color> accent-display-color: #f48fbd;
+    in-out property <color> secondary-button-color: #483341;
+    private property <color> accent: accent-color;
+    private property <color> accent-ink: accent-ink-color;
+    private property <color> accent-display: accent-display-color;
+    private property <color> secondary-button: secondary-button-color;
+    private property <color> bg: background-color;
+    private property <color> panel: panel-color;
+    private property <color> fg: #f3edf5;
+    private property <color> muted: #a9a0b2;
+    private property <color> inset: #302b37;
+
+    background: bg;
+    VerticalLayout {
+        padding: 22px;
+        spacing: 15px;
+
+        HorizontalLayout {
+            height: 55px;
+            spacing: 12px;
+            // Shared app logo artwork used in the header and in the Windows icon files.
+            Image {
+                width: 48px; height: 48px;
+                source: @image-url("../assets/focus.png");
+                image-fit: contain;
+            }
+            VerticalLayout {
+                spacing: 0px;
+                Text { text: "osu! focus"; color: fg; font-size: 23px; font-weight: 700; }
+                Text { text: "Play without distractions."; color: muted; font-size: 12px; }
+            }
+            Rectangle { horizontal-stretch: 1; background: transparent; }
+            Text { text: "v2.0.0"; color: muted; vertical-alignment: center; font-size: 12px; }
+            Rectangle {
+                width: 37px; height: 37px; border-radius: 8px; background: inset;
+                // Force the Unicode text-style gear, not its emoji variant.
+                Text { text: root.appearance ? "←" : "⚙︎"; font-family: "Segoe UI Symbol";
+                    color: fg; horizontal-alignment: center; vertical-alignment: center;
+                    font-size: root.appearance ? 23px : 24px;
+                }
+                TouchArea { clicked => { root.appearance = !root.appearance; } }
+            }
+        }
+
+        if !root.appearance: VerticalLayout {
+            spacing: 15px;
+            Rectangle {
+                height: 126px; background: panel; border-radius: 14px;
+                VerticalLayout {
+                    padding: 18px; spacing: 11px;
+                    HorizontalLayout {
+                        Text { text: root.enabled ? "●  Automation enabled" : "○  Automation disabled"; color: root.enabled ? #65d6a1 : muted; font-size: 13px; }
+                        Rectangle { horizontal-stretch: 1; background: transparent; }
+                        Toggle { tint: accent; knob-color: accent-ink; checked <=> root.enabled; changed => { root.settings-changed(); } }
+                    }
+                    HorizontalLayout {
+                        VerticalLayout {
+                            spacing: 4px;
+                            Text { text: "ACTIVITY"; font-size: 11px; color: muted; }
+                            Text { text: root.status; font-size: 16px; font-weight: 600; color: fg; }
+                            Text { text: root.detail; font-size: 11px; color: muted; }
+                        }
+                        Rectangle { horizontal-stretch: 1; background: transparent; }
+                        VerticalLayout {
+                            spacing: 4px;
+                            Text { text: "DISCORD VOLUME"; color: muted; font-size: 11px; horizontal-alignment: right; }
+                            Text { text: root.discord-volume; color: accent-display; font-size: 28px; font-weight: 700; horizontal-alignment: right; }
+                        }
+                    }
+                }
+            }
+            Text { text: "AUDIO SETTINGS"; color: muted; font-size: 12px; font-weight: 700; }
+            Rectangle {
+                background: panel; border-radius: 14px; height: 185px;
+                VerticalLayout {
+                    padding: 17px; spacing: 15px;
+                    HorizontalLayout {
+                        Text { text: "Gameplay volume"; color: fg; font-size: 14px; }
+                        Rectangle { horizontal-stretch: 1; background: transparent; }
+                        Text { text: root.target-volume + "%"; color: accent-display; font-size: 21px; font-weight: 700; }
+                    }
+                    PillSlider { value <=> root.target-volume; tint: accent; changed => { root.settings-changed(); } }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        NumberInput { label: "Fade down"; number <=> root.fade-down; max-value: 5000; step-size: 50; suffix: " ms"; tint: accent; arrow-tint: secondary-button; changed => { root.settings-changed(); } }
+                        NumberInput { label: "Fade up"; number <=> root.fade-up; max-value: 5000; step-size: 50; suffix: " ms"; tint: accent; arrow-tint: secondary-button; changed => { root.settings-changed(); } }
+                        NumberInput { label: "Restore delay"; number <=> root.restore-delay; max-value: 30; step-size: 1; suffix: " sec"; tint: accent; arrow-tint: secondary-button; changed => { root.settings-changed(); } }
+                    }
+                }
+            }
+            Text { text: "NOTIFICATIONS"; color: muted; font-size: 12px; font-weight: 700; }
+            Rectangle {
+                height: 168px; background: panel; border-radius: 14px;
+                VerticalLayout {
+                    padding: 16px; spacing: 12px;
+                    HorizontalLayout {
+                        Text { text: "Play notification sounds"; color: fg; font-size: 13px; }
+                        Rectangle { horizontal-stretch: 1; background: transparent; }
+                        Toggle { tint: accent; knob-color: accent-ink; checked <=> root.sounds; changed => { root.settings-changed(); } }
+                    }
+                    HorizontalLayout {
+                        Text { text: "Ping volume"; color: muted; font-size: 12px; }
+                        Rectangle { horizontal-stretch: 1; background: transparent; }
+                        Text { text: root.ping-volume + "%"; color: accent-display; font-size: 14px; font-weight: 600; }
+                    }
+                    PillSlider { value <=> root.ping-volume; tint: accent; changed => { root.settings-changed(); } }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        ButtonLike { text: "Preview low ping"; tint: secondary-button; text-color: fg; clicked => { root.preview-ping(false); } }
+                        ButtonLike { text: "Preview high ping"; tint: secondary-button; text-color: fg; clicked => { root.preview-ping(true); } }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                ButtonLike { text: "Test duck"; tint: accent; text-color: accent-ink; clicked => { root.preview-duck(); } }
+                ButtonLike { text: "Restore"; tint: secondary-button; text-color: fg; clicked => { root.preview-restore(); } }
+            }
+            Rectangle { vertical-stretch: 1; background: transparent; }
+        }
+
+        if root.appearance: VerticalLayout {
+            spacing: 17px;
+            Text { text: "Appearance"; color: fg; font-size: 24px; font-weight: 700; }
+            Text { text: "Personalize your colors. Saved automatically."; color: muted; font-size: 12px; }
+            Text { text: "ACCENT PRESETS"; color: muted; font-size: 12px; font-weight: 700; }
+            HorizontalLayout {
+                spacing: 11px;
+                for preset in [{hex:"#f48fbd", tint:#f48fbd}, {hex:"#ff004f", tint:#ff004f}, {hex:"#a78bfa", tint:#a78bfa}, {hex:"#60a5fa", tint:#60a5fa}, {hex:"#34d399", tint:#34d399}, {hex:"#fb923c", tint:#fb923c}, {hex:"#e5e7eb", tint:#e5e7eb}]: Rectangle {
+                    width: 34px; height: 34px; border-radius: 17px; background: preset.tint;
+                    TouchArea { clicked => { root.accent-hex = preset.hex; root.settings-changed(); } }
+                }
+            }
+            Rectangle {
+                height: 222px; background: panel; border-radius: 14px;
+                VerticalLayout {
+                    padding: 18px; spacing: 15px;
+                    ColorField { name: "Accent color"; display-color: accent; hex <=> root.accent-hex; changed => { root.settings-changed(); } pick => { root.pick-color(0); } }
+                    ColorField { name: "Background color"; display-color: bg; hex <=> root.background-hex; changed => { root.settings-changed(); } pick => { root.pick-color(1); } }
+                    ColorField { name: "Panel color"; display-color: panel; hex <=> root.panel-hex; changed => { root.settings-changed(); } pick => { root.pick-color(2); } }
+                }
+            }
+            Rectangle { height: 1px; background: inset; }
+            Text { text: "The header and taskbar now use the same waveform logo."; color: muted; font-size: 12px; }
+            ButtonLike { text: "Reset colors"; tint: accent; text-color: accent-ink; clicked => { root.accent-hex = "#f48fbd"; root.background-hex = "#141318"; root.panel-hex = "#211e27"; root.settings-changed(); } }
+            Rectangle { vertical-stretch: 1; background: transparent; }
+        }
+        HorizontalLayout {
+            height: 24px;
+            Text { text: "tosu required on 127.0.0.1:24050"; color: muted; font-size: 11px; }
+            Rectangle { horizontal-stretch: 1; background: transparent; }
+            Text { text: "Close to tray"; color: muted; font-size: 11px; }
+            Toggle { tint: accent; knob-color: accent-ink; checked <=> root.tray-on-close; changed => { root.settings-changed(); } }
+        }
+    }
+}
+
