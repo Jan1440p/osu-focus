@@ -268,13 +268,13 @@ class MainWindow(QMainWindow):
             QPushButton:hover { background: #e66ca5; }
             QPushButton#secondary { background: #36303e; }
             QPushButton#secondary:hover { background: #484052; }
-            QSlider { min-height: 28px; }
+            QSlider { min-height: 28px; border: none; outline: none; background: transparent; }
             QSlider::groove:horizontal { height: 4px; background: #403747; border-radius: 2px; }
             QSlider::sub-page:horizontal { background: #df649e; border-radius: 2px; }
             QSlider::handle:horizontal { background: #f48fbd; width: 10px; margin: -10px 0; border-radius: 5px; }
             QSlider::handle:horizontal:hover { background: #ffd0e5; }
             QSlider::handle:horizontal:pressed { background: #ffffff; }
-            QSlider:focus { border: 1px solid #76546b; border-radius: 5px; }
+            QSlider:focus { border: none; outline: none; }
             QSpinBox { background: #292530; border: 1px solid #494050; border-radius: 8px; padding: 8px 26px 8px 9px; min-height: 22px; }
             QSpinBox:hover { border-color: #786276; }
             QSpinBox:focus { border-color: #e66ca5; }
