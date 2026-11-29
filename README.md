@@ -7,7 +7,6 @@ Play without distractions. A Windows utility that automatically lowers Discord's
 - Gameplay detection via tosu
 - Adjustable Discord volume, fade durations and restore delay
 - Low and high-pitched notification sounds with adjustable volume
-- Dark interface, polished pill sliders and clean spin boxes and checkboxes
 - Separate Appearance page with live accent, background and panel color customization
 - Header logo follows the selected accent color automatically
 - Custom icon and system tray support
