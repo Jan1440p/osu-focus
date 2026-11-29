@@ -4,7 +4,7 @@ Play without distractions. A Windows utility that automatically lowers Discord's
 
 ## Features
 
-- Gameplay detection via tosu
+- Gameplay detection via [tosu](https://github.com/tosuapp/tosu/releases/latest)
 - Adjustable Discord volume, fade durations and restore delay
 - Low and high-pitched notification sounds with adjustable volume
 - Separate Appearance page with live accent, background and panel color customization
